@@ -214,9 +214,14 @@ void Hush::InputManager::AddGamepad(uint32_t internalGamepadId)
 		if (gamepad.GetInternalId() == 0)
 		{
 			bool connected = gamepad.Connect(internalGamepadId);
-			HUSH_COND_FAIL_MSG(connected,
-							   "Could not open controller with internal ID {}! Unplug and plug it back in to try again",
-							   internalGamepadId);
+			if (!connected)
+			{
+				LogFormat(ELogLevel::Error,
+						  "Could not open controller with internal ID {}! Unplug and plug it back in to try again",
+						  internalGamepadId);
+				// Zero init again to leave the slot open
+				gamepad = {};
+			}
 			return;
 		}
 	}
