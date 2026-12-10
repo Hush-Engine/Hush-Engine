@@ -28,7 +28,8 @@ namespace Hush
 
 		GamepadButtonState &GetButtonState(EGamepadButton button);
 
-		[[nodiscard]] // This struct is really small, so no ref version is okay for const
+		[[nodiscard]]
+		// This struct is really small, so no ref version is okay for const
 		GamepadButtonState GetButtonState(EGamepadButton button) const;
 
 		void SetAxisValue(EGamepadAxis axis, float value);

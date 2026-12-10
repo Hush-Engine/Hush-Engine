@@ -159,9 +159,7 @@ void Hush::WindowRenderer::HandleEvents(bool *applicationRunning, const SDL_Even
 		InputManager::SendWheelEvent(event.wheel.x, event.wheel.y);
 		break;
 	case SDL_EVENT_GAMEPAD_ADDED: {
-		GamepadState gamepad{};
-		gamepad.internalId = event.gdevice.which;
-		InputManager::AddGamepad(gamepad);
+		InputManager::AddGamepad(event.gdevice.which);
 		break;
 	}
 	case SDL_EVENT_GAMEPAD_REMOVED:
