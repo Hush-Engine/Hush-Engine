@@ -81,10 +81,9 @@ void Hush::InputManager::MarkPressedKeysForNextFrame()
 		}
 	}
 
-	// Praying for a loop unroll on this one
 	for (GamepadState &gamepad : S_GAMEPAD_STATES)
 	{
-		for (GamepadButtonState &ref : gamepad.buttons)
+		for (GamepadButtonState &ref : gamepad.GetButtonStates())
 		{
 			if (ref.currentState == EKeyState::Pressed)
 			{
@@ -129,7 +128,7 @@ void Hush::InputManager::SendGamepadButtonEvent(uint32_t internalGamepadId, EGam
 	for (int64_t i = 0; i < (int64_t)S_GAMEPAD_STATES.size(); i++)
 	{
 		const GamepadState &gamepad = S_GAMEPAD_STATES[i];
-		if (gamepad.internalId == internalGamepadId)
+		if (gamepad.GetInternalId() == internalGamepadId)
 		{
 			foundGamepadIdx = i;
 			break;
@@ -138,14 +137,14 @@ void Hush::InputManager::SendGamepadButtonEvent(uint32_t internalGamepadId, EGam
 	HUSH_COND_FAIL_MSG(foundGamepadIdx != -1,
 					   "Unable to find gamepad with internal ID {}, perhaps it was disconnected!", internalGamepadId);
 	GamepadState &gamepad = S_GAMEPAD_STATES[foundGamepadIdx];
-	GamepadButtonState &buttonState = gamepad.buttons[static_cast<int8_t>(button)];
+	GamepadButtonState &buttonState = gamepad.GetButtonState(button);
 	GamepadButtonState newStates{button, state};
 	if (buttonState.currentState != EKeyState::None)
 	{
 		newStates.previousState = buttonState.currentState;
 	}
-	if (state == EKeyState::Pressed && (newStates.previousState == EKeyState::Pressed ||
-										newStates.previousState == EKeyState::Held))
+	if (state == EKeyState::Pressed &&
+		(newStates.previousState == EKeyState::Pressed || newStates.previousState == EKeyState::Held))
 	{
 		newStates.currentState = EKeyState::Held;
 	}
@@ -192,9 +191,9 @@ void Hush::InputManager::SendGamepadAxisMotion(uint32_t internalGamepadId, EGame
 	// The compiler will probably optimize this
 	for (GamepadState &gamepad : S_GAMEPAD_STATES)
 	{
-		if (internalGamepadId == gamepad.internalId)
+		if (internalGamepadId == gamepad.GetInternalId())
 		{
-			gamepad.axis[(size_t)axis] = value;
+			gamepad.SetAxisValue(axis, value);
 			return;
 		}
 	}
@@ -206,26 +205,21 @@ void Hush::InputManager::SetCursorLock(ECursorLockMode lockMode)
 	// SDL_SetRelativeMouseMode(static_cast<SDL_bool>(lockMode));
 }
 
-void Hush::InputManager::AddGamepad(GamepadState state)
+void Hush::InputManager::AddGamepad(uint32_t internalGamepadId)
 {
-	// Maybe this needs a check for existing first?
-	state.sdlHandle = SDL_OpenGamepad(state.internalId);
-
-	HUSH_COND_FAIL_MSG(state.sdlHandle != nullptr,
-					   "Could not open controller with internal ID {}! Unplug and plug it back in to try again",
-					   state.internalId);
-
 	// Find an open spot
 	for (size_t i = 0; i < MAX_GAMEPADS; i++)
 	{
 		GamepadState &gamepad = S_GAMEPAD_STATES[i];
-		if (gamepad.internalId == 0)
+		if (gamepad.GetInternalId() == 0)
 		{
-			gamepad = state;
+			bool connected = gamepad.Connect(internalGamepadId);
+			HUSH_COND_FAIL_MSG(connected,
+							   "Could not open controller with internal ID {}! Unplug and plug it back in to try again",
+							   internalGamepadId);
 			return;
 		}
 	}
-	SDL_CloseGamepad(reinterpret_cast<SDL_Gamepad*>(state.sdlHandle));
 	LogFormat(ELogLevel::Error, "Maximum amount of controllers ({}) exceeded, ignored new controller!", MAX_GAMEPADS);
 }
 
@@ -234,11 +228,9 @@ void Hush::InputManager::RemoveGamepad(uint32_t internalGamepadId)
 	// Find and remove
 	for (GamepadState &gamepad : S_GAMEPAD_STATES)
 	{
-		if (internalGamepadId == gamepad.internalId)
+		if (internalGamepadId == gamepad.GetInternalId())
 		{
-			// zero-init to mark as available
-			SDL_CloseGamepad(reinterpret_cast<SDL_Gamepad *>(gamepad.sdlHandle));
-			gamepad = {};
+			gamepad.Disconnect();
 			return;
 		}
 	}
@@ -254,7 +246,7 @@ float Hush::InputManager::GetGamepadAxis(size_t controllerIndex, EGamepadAxis ax
 						 NAN, "Axis value of {} is outside the range of gamepad axis (0 to {})", (int32_t)axis,
 						 (int32_t)EGamepadAxis::Max);
 	const GamepadState &gamepad = S_GAMEPAD_STATES[controllerIndex];
-	return gamepad.axis[static_cast<size_t>(axis)];
+	return gamepad.GetAxisValue(axis);
 }
 
 bool Hush::InputManager::IsGamepadButtonDown(size_t controllerIndex, EGamepadButton button)
@@ -267,7 +259,8 @@ bool Hush::InputManager::IsGamepadButtonDown(size_t controllerIndex, EGamepadBut
 						 false, "Button value of {} is outside the range of gamepad axis (0 to {})", (int32_t)button,
 						 (int32_t)EGamepadButton::Max);
 	const GamepadState &gamepad = S_GAMEPAD_STATES[controllerIndex];
-	return IS_CURRENTLY_PRESSED(gamepad.buttons[(size_t)button].currentState);
+	EKeyState currState = gamepad.GetButtonState(button).currentState;
+	return IS_CURRENTLY_PRESSED(currState);
 }
 
 bool Hush::InputManager::IsGamepadButtonHeld(size_t controllerIndex, EGamepadButton button)
@@ -280,7 +273,7 @@ bool Hush::InputManager::IsGamepadButtonHeld(size_t controllerIndex, EGamepadBut
 						 false, "Button value of {} is outside the range of gamepad axis (0 to {})", (int32_t)button,
 						 (int32_t)EGamepadButton::Max);
 	const GamepadState &gamepad = S_GAMEPAD_STATES[controllerIndex];
-	return gamepad.buttons[(size_t)button].currentState == EKeyState::Held;
+	return gamepad.GetButtonState(button).currentState == EKeyState::Held;
 }
 
 bool Hush::InputManager::IsGamepadButtonDownThisFrame(size_t controllerIndex, EGamepadButton button)
@@ -294,7 +287,7 @@ bool Hush::InputManager::IsGamepadButtonDownThisFrame(size_t controllerIndex, EG
 						 (int32_t)EGamepadButton::Max);
 
 	const GamepadState &gamepad = S_GAMEPAD_STATES[controllerIndex];
-	return gamepad.buttons[(size_t)button].currentState == EKeyState::Pressed;
+	return gamepad.GetButtonState(button).currentState == EKeyState::Pressed;
 }
 
 bool Hush::InputManager::IsGamepadButtonUp(size_t controllerIndex, EGamepadButton button)
@@ -310,7 +303,7 @@ bool Hush::InputManager::IsGamepadButtonUp(size_t controllerIndex, EGamepadButto
 						 (int32_t)EGamepadButton::Max);
 
 	const GamepadState &gamepad = S_GAMEPAD_STATES[controllerIndex];
-	return gamepad.buttons[(size_t)button].currentState == EKeyState::Released;
+	return gamepad.GetButtonState(button).currentState == EKeyState::Released;
 }
 
 void Hush::InputManager::UpdateKeyStateFromData(KeyData &keyData, EKeyState incomingState)
@@ -322,8 +315,8 @@ void Hush::InputManager::UpdateKeyStateFromData(KeyData &keyData, EKeyState inco
 		keyData.previousState = existingData.currentState;
 	}
 	// Check for whether or not the key was pressed before and we should mark it as held
-	if (incomingState == EKeyState::Pressed && (keyData.previousState == EKeyState::Pressed ||
-												keyData.previousState == EKeyState::Held))
+	if (incomingState == EKeyState::Pressed &&
+		(keyData.previousState == EKeyState::Pressed || keyData.previousState == EKeyState::Held))
 	{
 		keyData.currentState = EKeyState::Held;
 	}

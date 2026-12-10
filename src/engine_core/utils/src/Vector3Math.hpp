@@ -1,7 +1,5 @@
 #pragma once
 
-// TODO: Rename to VectorMath plainly
-
 #include "MathUtils.hpp"
 #include <cmath>
 #include <glm/ext/vector_float2.hpp>

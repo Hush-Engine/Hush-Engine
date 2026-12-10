@@ -4,6 +4,7 @@ hush_add_library(
         TARGET_NAME HushInput
         LIB_TYPE OBJECT
         SRCS src/InputManager.cpp
+             src/definitions/GamepadState.cpp
         PUBLIC_HEADER_DIRS src
 )
 

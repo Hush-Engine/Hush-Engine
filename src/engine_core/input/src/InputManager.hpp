@@ -89,7 +89,7 @@ namespace Hush
 		[[hush::export]]
 		static void SetCursorLock(ECursorLockMode lockMode);
 
-		static void AddGamepad(GamepadState state);
+		static void AddGamepad(uint32_t internalGamepadId);
 
 		static void RemoveGamepad(uint32_t internalGamepadId);
 
