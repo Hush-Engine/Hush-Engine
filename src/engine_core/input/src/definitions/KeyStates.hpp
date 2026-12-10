@@ -9,7 +9,7 @@
 #include <cstdint>
 namespace Hush
 {
-	enum class [[hush::export]] EKeyState
+	enum class [[hush::export]] EKeyState : int8_t
 	{
 		None = -1,
 		Pressed,
@@ -17,7 +17,4 @@ namespace Hush
 		Released
 	};
 
-	// HACK: Do not use inheritance on the enum but this alias for its sizing due to limitations of the hush::export
-	// tool
-	using EKeyState_t = int8_t;
 } // namespace Hush

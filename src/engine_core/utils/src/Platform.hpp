@@ -9,7 +9,7 @@
 #include <cstdint>
 // NOLINTBEGIN(cppcoreguidelines-macro-usage)
 
-#ifdef _WIN64
+#if defined(_WIN64) || defined(_WIN32)
 #define HUSH_PLATFORM_WIN 1
 #define HUSH_PLATFORM_LINUX 0
 #define HUSH_PLATFORM_OSX 0

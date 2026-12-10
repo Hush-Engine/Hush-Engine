@@ -7,13 +7,12 @@
 #include "definitions/KeyCode.hpp"
 #include "definitions/KeyStates.hpp"
 #include <SDL3/SDL_gamepad.h>
-#include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <magic_enum/magic_enum.hpp>
 #include <SDL3/SDL_mouse.h>
 
-#define IS_CURRENTLY_PRESSED(key) (key == (EKeyState_t)EKeyState::Pressed || key == (EKeyState_t)EKeyState::Held)
+#define IS_CURRENTLY_PRESSED(key) (key == EKeyState::Pressed || key == EKeyState::Held)
 
 // TODO: Populate the map in the stack with all enums
 // NOLINTNEXTLINE
@@ -35,22 +34,22 @@ bool Hush::InputManager::IsKeyDown(EKeyCode key)
 
 bool Hush::InputManager::IsKeyDownThisFrame(EKeyCode key)
 {
-	return S_KEY_DATA_BY_CODE[(uint32_t)key].currentState == (EKeyState_t)EKeyState::Pressed;
+	return S_KEY_DATA_BY_CODE[(uint32_t)key].currentState == EKeyState::Pressed;
 }
 
 bool Hush::InputManager::IsKeyUp(EKeyCode key)
 {
-	return S_KEY_DATA_BY_CODE[(uint32_t)key].currentState == (EKeyState_t)EKeyState::Released;
+	return S_KEY_DATA_BY_CODE[(uint32_t)key].currentState == EKeyState::Released;
 }
 
 bool Hush::InputManager::IsKeyHeld(EKeyCode key)
 {
-	return S_KEY_DATA_BY_CODE[(uint32_t)key].currentState == (EKeyState_t)EKeyState::Held;
+	return S_KEY_DATA_BY_CODE[(uint32_t)key].currentState == EKeyState::Held;
 }
 
 bool Hush::InputManager::GetMouseButtonPressed(EMouseButton button)
 {
-	return MouseMapContains(button) && IS_CURRENTLY_PRESSED(((EKeyState_t)S_MOUSE_DATA.mouseButtonMap[button]));
+	return MouseMapContains(button) && IS_CURRENTLY_PRESSED((S_MOUSE_DATA.mouseButtonMap[button]));
 }
 
 bool Hush::InputManager::FetchCharThisFrame(char *outChar)
@@ -74,11 +73,11 @@ void Hush::InputManager::MarkPressedKeysForNextFrame()
 {
 	for (auto &ref : S_KEY_DATA_BY_CODE)
 	{
-		if (ref.currentState == (EKeyState_t)EKeyState::Pressed)
+		if (ref.currentState == EKeyState::Pressed)
 		{
 			// Will be marked as held, and it's SDL's job to mark it as released
-			ref.currentState = (EKeyState_t)EKeyState::Held;
-			ref.previousState = (EKeyState_t)EKeyState::Pressed;
+			ref.currentState = EKeyState::Held;
+			ref.previousState = EKeyState::Pressed;
 		}
 	}
 
@@ -87,11 +86,11 @@ void Hush::InputManager::MarkPressedKeysForNextFrame()
 	{
 		for (GamepadButtonState &ref : gamepad.buttons)
 		{
-			if (ref.currentState == (EKeyState_t)EKeyState::Pressed)
+			if (ref.currentState == EKeyState::Pressed)
 			{
 				// Will be marked as held, and it's SDL's job to mark it as released
-				ref.currentState = (EKeyState_t)EKeyState::Held;
-				ref.previousState = (EKeyState_t)EKeyState::Pressed;
+				ref.currentState = EKeyState::Held;
+				ref.previousState = EKeyState::Pressed;
 			}
 		}
 	}
@@ -115,7 +114,7 @@ const glm::vec2 &Hush::InputManager::GetMouseScrollAcceleration()
 void Hush::InputManager::SendKeyEvent(KeyCode key, EKeyState state)
 {
 	auto mappedKeyCode = static_cast<EKeyCode>(key);
-	KeyData data{mappedKeyCode, (EKeyState_t)state};
+	KeyData data{mappedKeyCode, state};
 	// If the key is already inserted and the state is not none
 	UpdateKeyStateFromData(data, state);
 	S_KEY_DATA_BY_CODE[(uint32_t)mappedKeyCode] = data;
@@ -140,15 +139,15 @@ void Hush::InputManager::SendGamepadButtonEvent(uint32_t internalGamepadId, EGam
 					   "Unable to find gamepad with internal ID {}, perhaps it was disconnected!", internalGamepadId);
 	GamepadState &gamepad = S_GAMEPAD_STATES[foundGamepadIdx];
 	GamepadButtonState &buttonState = gamepad.buttons[static_cast<int8_t>(button)];
-	GamepadButtonState newStates{(EGamepadButton_t)button, (EKeyState_t)state};
-	if (buttonState.currentState != (EKeyState_t)EKeyState::None)
+	GamepadButtonState newStates{button, state};
+	if (buttonState.currentState != EKeyState::None)
 	{
 		newStates.previousState = buttonState.currentState;
 	}
-	if (state == EKeyState::Pressed && (newStates.previousState == (EKeyState_t)EKeyState::Pressed ||
-										newStates.previousState == (EKeyState_t)EKeyState::Held))
+	if (state == EKeyState::Pressed && (newStates.previousState == EKeyState::Pressed ||
+										newStates.previousState == EKeyState::Held))
 	{
-		newStates.currentState = (EKeyState_t)EKeyState::Held;
+		newStates.currentState = EKeyState::Held;
 	}
 	// Finally copy it to the ref
 	buttonState = newStates;
@@ -226,7 +225,7 @@ void Hush::InputManager::AddGamepad(GamepadState state)
 			return;
 		}
 	}
-	SDL_CloseGamepad(reinterpret_cast<SDL_Gamepad *>(state.sdlHandle));
+	SDL_CloseGamepad(reinterpret_cast<SDL_Gamepad*>(state.sdlHandle));
 	LogFormat(ELogLevel::Error, "Maximum amount of controllers ({}) exceeded, ignored new controller!", MAX_GAMEPADS);
 }
 
@@ -281,7 +280,7 @@ bool Hush::InputManager::IsGamepadButtonHeld(size_t controllerIndex, EGamepadBut
 						 false, "Button value of {} is outside the range of gamepad axis (0 to {})", (int32_t)button,
 						 (int32_t)EGamepadButton::Max);
 	const GamepadState &gamepad = S_GAMEPAD_STATES[controllerIndex];
-	return gamepad.buttons[(size_t)button].currentState == (EKeyState_t)EKeyState::Held;
+	return gamepad.buttons[(size_t)button].currentState == EKeyState::Held;
 }
 
 bool Hush::InputManager::IsGamepadButtonDownThisFrame(size_t controllerIndex, EGamepadButton button)
@@ -295,7 +294,7 @@ bool Hush::InputManager::IsGamepadButtonDownThisFrame(size_t controllerIndex, EG
 						 (int32_t)EGamepadButton::Max);
 
 	const GamepadState &gamepad = S_GAMEPAD_STATES[controllerIndex];
-	return gamepad.buttons[(size_t)button].currentState == (EKeyState_t)EKeyState::Pressed;
+	return gamepad.buttons[(size_t)button].currentState == EKeyState::Pressed;
 }
 
 bool Hush::InputManager::IsGamepadButtonUp(size_t controllerIndex, EGamepadButton button)
@@ -311,22 +310,22 @@ bool Hush::InputManager::IsGamepadButtonUp(size_t controllerIndex, EGamepadButto
 						 (int32_t)EGamepadButton::Max);
 
 	const GamepadState &gamepad = S_GAMEPAD_STATES[controllerIndex];
-	return gamepad.buttons[(size_t)button].currentState == (EKeyState_t)EKeyState::Released;
+	return gamepad.buttons[(size_t)button].currentState == EKeyState::Released;
 }
 
 void Hush::InputManager::UpdateKeyStateFromData(KeyData &keyData, EKeyState incomingState)
 {
 	// Check if we already had a current state in our entry, and if so, move that to the previous state
 	KeyData existingData = S_KEY_DATA_BY_CODE[(uint32_t)keyData.code];
-	if (existingData.currentState != (EKeyState_t)EKeyState::None)
+	if (existingData.currentState != EKeyState::None)
 	{
 		keyData.previousState = existingData.currentState;
 	}
 	// Check for whether or not the key was pressed before and we should mark it as held
-	if (incomingState == EKeyState::Pressed && (keyData.previousState == (EKeyState_t)EKeyState::Pressed ||
-												keyData.previousState == (EKeyState_t)EKeyState::Held))
+	if (incomingState == EKeyState::Pressed && (keyData.previousState == EKeyState::Pressed ||
+												keyData.previousState == EKeyState::Held))
 	{
-		keyData.currentState = (EKeyState_t)EKeyState::Held;
+		keyData.currentState = EKeyState::Held;
 	}
 }
 

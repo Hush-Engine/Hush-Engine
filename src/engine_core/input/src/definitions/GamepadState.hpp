@@ -1,5 +1,4 @@
 #pragma once
-#include "Vector3Math.hpp"
 #include "definitions/GamepadButtons.hpp"
 #include "definitions/KeyStates.hpp"
 #include <array>
@@ -8,9 +7,9 @@ namespace Hush
 {
 	struct GamepadButtonState
 	{
-		EGamepadButton_t button = (EGamepadButton_t)EGamepadButton::Invalid;
-		EKeyState_t currentState = (EKeyState_t)EKeyState::None;
-		EKeyState_t previousState = (EKeyState_t)EKeyState::None;
+		EGamepadButton button = EGamepadButton::Invalid;
+		EKeyState currentState = EKeyState::None;
+		EKeyState previousState = EKeyState::None;
 	};
 
 	struct GamepadState

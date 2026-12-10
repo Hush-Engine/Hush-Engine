@@ -6,7 +6,7 @@
 namespace Hush
 {
 	/// @brief Maps directly to the SDL definition of Axis
-	enum class [[hush::export]] EGamepadAxis
+	enum class [[hush::export]] EGamepadAxis : int8_t
 	{
 		Invalid = -1,
 		LeftX,
@@ -18,7 +18,7 @@ namespace Hush
 		Max
 	};
 
-	enum class [[hush::export]] EGamepadButton
+	enum class [[hush::export]] EGamepadButton : int8_t
 	{
 		Invalid = -1,
 		South, /**< Bottom face button (e.g. Xbox A button) */
@@ -76,7 +76,4 @@ namespace Hush
 		SwitchL = LeftShoulder,
 		SwitchR = RightShoulder
 	};
-	// HACK: Do not use inheritance on the enum but this alias for its sizing due to limitations of the hush::export
-	// tool
-	using EGamepadButton_t = int8_t;
 } // namespace Hush
