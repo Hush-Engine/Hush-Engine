@@ -328,8 +328,7 @@ namespace Hush
 		/// Check if the entity has a component.
 		/// @param componentId Id of the component.
 		/// @return True if the entity has the component, false otherwise.
-		[[nodiscard]] [[hush::export(Hush::Export::queryCompIdParams("componentId"),
-									 Hush::Export::templatedReturn("T0"))]]
+		[[nodiscard]] [[hush::export(Hush::Export::queryCompIdParams("componentId"))]]
 		bool HasComponentRaw(EntityId componentId);
 
 		/// Emplace a component to the entity.

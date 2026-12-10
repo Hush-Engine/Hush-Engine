@@ -6,13 +6,15 @@
 
 #pragma once
 
+#include <cstdint>
 namespace Hush
 {
-	enum class [[hush::export]] EKeyState
+	enum class [[hush::export]] EKeyState : int8_t
 	{
 		None = -1,
 		Pressed,
 		Held,
 		Released
 	};
+
 } // namespace Hush

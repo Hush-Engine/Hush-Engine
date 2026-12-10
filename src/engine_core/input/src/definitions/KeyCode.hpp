@@ -14,7 +14,7 @@ using KeyCode = int;
 
 namespace Hush
 {
-	enum class [[hush::export]] EKeyCode
+	enum class [[hush::export]] EKeyCode : int16_t
 	{
 		UNKNOWN = 0,
 

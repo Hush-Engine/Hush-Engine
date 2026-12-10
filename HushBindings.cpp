@@ -795,6 +795,40 @@ void Hush__InputManager__SetCursorLock(Hush__ECursorLockMode lockMode)
 	Hush::InputManager::SetCursorLock(static_cast<Hush::ECursorLockMode>(lockMode));
 }
 
+float Hush__InputManager__GetGamepadAxis(size_t controllerIndex, Hush__EGamepadAxis axis)
+{
+	auto result______ = Hush::InputManager::GetGamepadAxis(controllerIndex, static_cast<Hush::EGamepadAxis>(axis));
+	return *reinterpret_cast<float *>(&result______);
+}
+
+bool Hush__InputManager__IsGamepadButtonDown(size_t controllerIndex, Hush__EGamepadButton button)
+{
+	auto result______ =
+		Hush::InputManager::IsGamepadButtonDown(controllerIndex, static_cast<Hush::EGamepadButton>(button));
+	return *reinterpret_cast<bool *>(&result______);
+}
+
+bool Hush__InputManager__IsGamepadButtonHeld(size_t controllerIndex, Hush__EGamepadButton button)
+{
+	auto result______ =
+		Hush::InputManager::IsGamepadButtonHeld(controllerIndex, static_cast<Hush::EGamepadButton>(button));
+	return *reinterpret_cast<bool *>(&result______);
+}
+
+bool Hush__InputManager__IsGamepadButtonDownThisFrame(size_t controllerIndex, Hush__EGamepadButton button)
+{
+	auto result______ =
+		Hush::InputManager::IsGamepadButtonDownThisFrame(controllerIndex, static_cast<Hush::EGamepadButton>(button));
+	return *reinterpret_cast<bool *>(&result______);
+}
+
+bool Hush__InputManager__IsGamepadButtonUp(size_t controllerIndex, Hush__EGamepadButton button)
+{
+	auto result______ =
+		Hush::InputManager::IsGamepadButtonUp(controllerIndex, static_cast<Hush::EGamepadButton>(button));
+	return *reinterpret_cast<bool *>(&result______);
+}
+
 Vector3 Hush__Camera__ScreenToWorldPos(Hush__Camera *self, Matrix4 viewMatrix, Vector2 mousePos, Vector3 *outDirection)
 {
 	auto selfClass = reinterpret_cast<Hush::Camera *>(self);
@@ -965,6 +999,11 @@ HushFuncPtrTable HUSH_FUNCPTR_TABLE = {
 	Hush__InputManager__GetMousePosition,
 	Hush__InputManager__GetMouseAcceleration,
 	Hush__InputManager__SetCursorLock,
+	Hush__InputManager__GetGamepadAxis,
+	Hush__InputManager__IsGamepadButtonDown,
+	Hush__InputManager__IsGamepadButtonHeld,
+	Hush__InputManager__IsGamepadButtonDownThisFrame,
+	Hush__InputManager__IsGamepadButtonUp,
 	Hush__Camera__ScreenToWorldPos,
 	Hush__Camera__ScreenToWorldPosUnsafe,
 	Hush__Camera__ProjectPlanePosition,

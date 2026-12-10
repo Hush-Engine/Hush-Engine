@@ -1,7 +1,16 @@
 # Hush binding generator
 
+# Determine if we're in MSVC or clang mode
+if (CMAKE_CXX_COMPILER_ID STREQUAL "MSVC")
+  message("We have detected msvc")
+  set(HUSH_EXPORT_COMPATIBILITY_MODE msvc)
+else()
+  set(HUSH_EXPORT_COMPATIBILITY_MODE clang)
+endif()
+
+
 # Generate HushBindings.h and HushBindings.cpp with the host-side exporter.
-set(HUSH_BINDING_ARGS -p ${CMAKE_BINARY_DIR}/compile_commands.json
+set(HUSH_BINDING_ARGS -p ${CMAKE_BINARY_DIR}/compile_commands.json --compiler-target ${HUSH_EXPORT_COMPATIBILITY_MODE}
     ${CMAKE_CURRENT_SOURCE_DIR}/bindings.cpp)
 if (EMSCRIPTEN)
     # Like reflection generation, parse with host Clang and explicit target

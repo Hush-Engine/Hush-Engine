@@ -1,7 +1,13 @@
 #include "InputManager.hpp"
+#include "Assertions.hpp"
+#include "Logger.hpp"
 #include "Platform.hpp"
+#include "definitions/GamepadButtons.hpp"
+#include "definitions/GamepadState.hpp"
 #include "definitions/KeyCode.hpp"
 #include "definitions/KeyStates.hpp"
+#include <SDL3/SDL_gamepad.h>
+#include <cmath>
 #include <cstdint>
 #include <magic_enum/magic_enum.hpp>
 #include <SDL3/SDL_mouse.h>
@@ -13,6 +19,8 @@
 std::vector<Hush::KeyData> Hush::InputManager::S_KEY_DATA_BY_CODE = {};
 // NOLINTNEXTLINE
 Hush::MouseData Hush::InputManager::S_MOUSE_DATA = {};
+
+std::array<Hush::GamepadState, Hush::InputManager::MAX_GAMEPADS> Hush::InputManager::S_GAMEPAD_STATES = {};
 
 void Hush::InputManager::Init()
 {
@@ -41,7 +49,7 @@ bool Hush::InputManager::IsKeyHeld(EKeyCode key)
 
 bool Hush::InputManager::GetMouseButtonPressed(EMouseButton button)
 {
-	return MouseMapContains(button) && IS_CURRENTLY_PRESSED(S_MOUSE_DATA.mouseButtonMap[button]);
+	return MouseMapContains(button) && IS_CURRENTLY_PRESSED((S_MOUSE_DATA.mouseButtonMap[button]));
 }
 
 bool Hush::InputManager::FetchCharThisFrame(char *outChar)
@@ -72,6 +80,19 @@ void Hush::InputManager::MarkPressedKeysForNextFrame()
 			ref.previousState = EKeyState::Pressed;
 		}
 	}
+
+	for (GamepadState &gamepad : S_GAMEPAD_STATES)
+	{
+		for (GamepadButtonState &ref : gamepad.GetButtonStates())
+		{
+			if (ref.currentState == EKeyState::Pressed)
+			{
+				// Will be marked as held, and it's SDL's job to mark it as released
+				ref.currentState = EKeyState::Held;
+				ref.previousState = EKeyState::Pressed;
+			}
+		}
+	}
 }
 
 glm::vec2 Hush::InputManager::GetMousePosition()
@@ -96,6 +117,39 @@ void Hush::InputManager::SendKeyEvent(KeyCode key, EKeyState state)
 	// If the key is already inserted and the state is not none
 	UpdateKeyStateFromData(data, state);
 	S_KEY_DATA_BY_CODE[(uint32_t)mappedKeyCode] = data;
+}
+
+void Hush::InputManager::SendGamepadButtonEvent(uint32_t internalGamepadId, EGamepadButton button, EKeyState state)
+{
+	HUSH_ASSERT((int32_t)button < (int32_t)EGamepadButton::Max && (int32_t)button > (int32_t)EGamepadButton::Invalid,
+				"Button {} out of range of valid gamepad buttons", (int32_t)button);
+	// Get the controller
+	int64_t foundGamepadIdx = -1;
+	for (int64_t i = 0; i < (int64_t)S_GAMEPAD_STATES.size(); i++)
+	{
+		const GamepadState &gamepad = S_GAMEPAD_STATES[i];
+		if (gamepad.GetInternalId() == internalGamepadId)
+		{
+			foundGamepadIdx = i;
+			break;
+		}
+	}
+	HUSH_COND_FAIL_MSG(foundGamepadIdx != -1,
+					   "Unable to find gamepad with internal ID {}, perhaps it was disconnected!", internalGamepadId);
+	GamepadState &gamepad = S_GAMEPAD_STATES[foundGamepadIdx];
+	GamepadButtonState &buttonState = gamepad.GetButtonState(button);
+	GamepadButtonState newStates{button, state};
+	if (buttonState.currentState != EKeyState::None)
+	{
+		newStates.previousState = buttonState.currentState;
+	}
+	if (state == EKeyState::Pressed &&
+		(newStates.previousState == EKeyState::Pressed || newStates.previousState == EKeyState::Held))
+	{
+		newStates.currentState = EKeyState::Held;
+	}
+	// Finally copy it to the ref
+	buttonState = newStates;
 }
 
 void Hush::InputManager::SendMouseButtonEvent(MouseButton mouseButton, EKeyState state)
@@ -127,10 +181,134 @@ void Hush::InputManager::ResetMouseAcceleration()
 	S_MOUSE_DATA.wheelAcceleration.y = 0.f;
 }
 
+void Hush::InputManager::SendGamepadAxisMotion(uint32_t internalGamepadId, EGamepadAxis axis, float value)
+{
+
+	HUSH_ASSERT((int32_t)axis < (int32_t)EGamepadAxis::Max && (int32_t)axis > (int32_t)EGamepadAxis::Invalid,
+				"Axis value of {} is outside the range of gamepad axis (0 to {})", (int32_t)axis,
+				(int32_t)EGamepadAxis::Max);
+
+	// The compiler will probably optimize this
+	for (GamepadState &gamepad : S_GAMEPAD_STATES)
+	{
+		if (internalGamepadId == gamepad.GetInternalId())
+		{
+			gamepad.SetAxisValue(axis, value);
+			return;
+		}
+	}
+}
+
 void Hush::InputManager::SetCursorLock(ECursorLockMode lockMode)
 {
 	HUSH_UNUSED(lockMode);
 	// SDL_SetRelativeMouseMode(static_cast<SDL_bool>(lockMode));
+}
+
+void Hush::InputManager::AddGamepad(uint32_t internalGamepadId)
+{
+	// Find an open spot
+	for (size_t i = 0; i < MAX_GAMEPADS; i++)
+	{
+		GamepadState &gamepad = S_GAMEPAD_STATES[i];
+		if (gamepad.GetInternalId() == 0)
+		{
+			bool connected = gamepad.Connect(internalGamepadId);
+			if (!connected)
+			{
+				LogFormat(ELogLevel::Error,
+						  "Could not open controller with internal ID {}! Unplug and plug it back in to try again",
+						  internalGamepadId);
+				// Zero init again to leave the slot open
+				gamepad = {};
+			}
+			return;
+		}
+	}
+	LogFormat(ELogLevel::Error, "Maximum amount of controllers ({}) exceeded, ignored new controller!", MAX_GAMEPADS);
+}
+
+void Hush::InputManager::RemoveGamepad(uint32_t internalGamepadId)
+{
+	// Find and remove
+	for (GamepadState &gamepad : S_GAMEPAD_STATES)
+	{
+		if (internalGamepadId == gamepad.GetInternalId())
+		{
+			gamepad.Disconnect();
+			return;
+		}
+	}
+	LogFormat(ELogLevel::Error, "Cannot remove gamepad with internal id {} as it can't be found!", internalGamepadId);
+}
+
+float Hush::InputManager::GetGamepadAxis(size_t controllerIndex, EGamepadAxis axis)
+{
+	HUSH_COND_FAIL_MSG_V(controllerIndex < S_GAMEPAD_STATES.size(), NAN,
+						 "Controller index {} out of bounds for available controllers ({})", controllerIndex,
+						 S_GAMEPAD_STATES.size());
+	HUSH_COND_FAIL_MSG_V((int32_t)axis < (int32_t)EGamepadAxis::Max && (int32_t)axis > (int32_t)EGamepadAxis::Invalid,
+						 NAN, "Axis value of {} is outside the range of gamepad axis (0 to {})", (int32_t)axis,
+						 (int32_t)EGamepadAxis::Max);
+	const GamepadState &gamepad = S_GAMEPAD_STATES[controllerIndex];
+	return gamepad.GetAxisValue(axis);
+}
+
+bool Hush::InputManager::IsGamepadButtonDown(size_t controllerIndex, EGamepadButton button)
+{
+	HUSH_COND_FAIL_MSG_V(controllerIndex < S_GAMEPAD_STATES.size(), false,
+						 "Controller index {} out of bounds for available controllers ({})", controllerIndex,
+						 S_GAMEPAD_STATES.size());
+	HUSH_COND_FAIL_MSG_V((int32_t)button < (int32_t)EGamepadButton::Max &&
+							 (int32_t)button > (int32_t)EGamepadButton::Invalid,
+						 false, "Button value of {} is outside the range of gamepad axis (0 to {})", (int32_t)button,
+						 (int32_t)EGamepadButton::Max);
+	const GamepadState &gamepad = S_GAMEPAD_STATES[controllerIndex];
+	EKeyState currState = gamepad.GetButtonState(button).currentState;
+	return IS_CURRENTLY_PRESSED(currState);
+}
+
+bool Hush::InputManager::IsGamepadButtonHeld(size_t controllerIndex, EGamepadButton button)
+{
+	HUSH_COND_FAIL_MSG_V(controllerIndex < S_GAMEPAD_STATES.size(), false,
+						 "Controller index {} out of bounds for available controllers ({})", controllerIndex,
+						 S_GAMEPAD_STATES.size());
+	HUSH_COND_FAIL_MSG_V((int32_t)button < (int32_t)EGamepadButton::Max &&
+							 (int32_t)button > (int32_t)EGamepadButton::Invalid,
+						 false, "Button value of {} is outside the range of gamepad axis (0 to {})", (int32_t)button,
+						 (int32_t)EGamepadButton::Max);
+	const GamepadState &gamepad = S_GAMEPAD_STATES[controllerIndex];
+	return gamepad.GetButtonState(button).currentState == EKeyState::Held;
+}
+
+bool Hush::InputManager::IsGamepadButtonDownThisFrame(size_t controllerIndex, EGamepadButton button)
+{
+	HUSH_COND_FAIL_MSG_V(controllerIndex < S_GAMEPAD_STATES.size(), false,
+						 "Controller index {} out of bounds for available controllers ({})", controllerIndex,
+						 S_GAMEPAD_STATES.size());
+	HUSH_COND_FAIL_MSG_V((int32_t)button < (int32_t)EGamepadButton::Max &&
+							 (int32_t)button > (int32_t)EGamepadButton::Invalid,
+						 false, "Button value of {} is outside the range of gamepad axis (0 to {})", (int32_t)button,
+						 (int32_t)EGamepadButton::Max);
+
+	const GamepadState &gamepad = S_GAMEPAD_STATES[controllerIndex];
+	return gamepad.GetButtonState(button).currentState == EKeyState::Pressed;
+}
+
+bool Hush::InputManager::IsGamepadButtonUp(size_t controllerIndex, EGamepadButton button)
+{
+
+	HUSH_COND_FAIL_MSG_V(controllerIndex < S_GAMEPAD_STATES.size(), false,
+						 "Controller index {} out of bounds for available controllers ({})", controllerIndex,
+						 S_GAMEPAD_STATES.size());
+
+	HUSH_COND_FAIL_MSG_V((int32_t)button < (int32_t)EGamepadButton::Max &&
+							 (int32_t)button > (int32_t)EGamepadButton::Invalid,
+						 false, "Button value of {} is outside the range of gamepad axis (0 to {})", (int32_t)button,
+						 (int32_t)EGamepadButton::Max);
+
+	const GamepadState &gamepad = S_GAMEPAD_STATES[controllerIndex];
+	return gamepad.GetButtonState(button).currentState == EKeyState::Released;
 }
 
 void Hush::InputManager::UpdateKeyStateFromData(KeyData &keyData, EKeyState incomingState)
